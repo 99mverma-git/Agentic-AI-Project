@@ -1,8 +1,12 @@
 """Tools and database: correct data, and customers are isolated."""
 
 import json
+from datetime import datetime
+
+import pytest
 
 from app import database as db
+from app import tools as tools_module
 from app.tools import make_billing_tools, make_network_tools
 
 
@@ -51,3 +55,16 @@ def test_resolved_outages_are_not_reported():
 
 def test_sql_injection_text_is_just_data():
     assert db.get_outages("Noida' OR '1'='1") == []
+
+
+@pytest.mark.parametrize("now, advice", [
+    ("2026-12-14 12:00", "No ticket is needed"),            # before the 14:00 ETA
+    ("2026-12-14 17:00", "has just passed"),
+    ("2026-12-14 20:01", 'they can say "raise a complaint"'),   # more than 6 hours late
+])
+def test_outage_advice_follows_the_policy(monkeypatch, now, advice):
+    fixed = datetime.strptime(now, "%Y-%m-%d %H:%M").replace(tzinfo=tools_module.IST)
+    monkeypatch.setattr(tools_module, "now_ist", lambda: fixed)
+    t = tools_by_name(make_network_tools("C1001"))
+    for result in (t["check_my_area_outages"].invoke({}), t["check_city_outages"].invoke({"city": "Noida"})):
+        assert advice in json.loads(result)["active_outages"][0]["ticket_advice"]

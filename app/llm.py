@@ -45,7 +45,7 @@ def get_llm() -> BaseChatModel:
     if config.LLM_PROVIDER == "ollama":
         kwargs["base_url"] = config.OLLAMA_URL
 
-    # e.g. "ollama:qwen2.5:7b" or "groq:llama-3.3-70b-versatile"
+    # e.g. "ollama:qwen2.5:7b" or "groq:openai/gpt-oss-120b"
     return init_chat_model(f"{config.LLM_PROVIDER}:{config.LLM_MODEL}", **kwargs)
 
 

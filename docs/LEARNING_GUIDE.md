@@ -129,13 +129,15 @@ Chunk IDs are stable (`file-index`), and the collection is reset first, so re-ru
 **Query (every FAQ question):**
 
 ```
+follow-up in a chat? → LLM first rewrites it as a full question
+        ("how long is it valid?" → "How long is a roaming pack valid?")
 question → same embedding model → vector
   → Chroma finds the 4 nearest chunk vectors (cosine similarity)
   → prompt = rules + numbered context [1] [2] [3] [4] + question
   → LLM answers and cites [n]; we return the source file names too
 ```
 
-**Why the FAQ "agent" is a chain, not a ReAct agent:** the steps never change (retrieve, then answer). Letting an LLM decide would add cost, latency and randomness for no benefit. A good interview line: *"I use agents only where the path depends on the input."*
+**Why the FAQ "agent" is a chain, not a ReAct agent:** the steps never change (rewrite a follow-up, retrieve, answer). Letting an LLM decide would add cost, latency and randomness for no benefit. A good interview line: *"I use agents only where the path depends on the input."*
 
 **Why the prompt says "If the context does not contain the answer, say you don't have it":** this is the simplest defence against hallucination. The eval question *"Can I get a 5G phone for free?"* checks that the bot refuses to invent an answer.
 
@@ -235,6 +237,8 @@ Three nodes, on purpose:
 
 **Why the write is in a separate node:** because of step 5, a node with an `interrupt()` runs **twice**. If `human_approval` wrote to the database before the interrupt, the ticket would be created twice. Rule: *no side effects before an interrupt in the same node.*
 
+**Why the service holds a lock per conversation:** two approvals sent at the same moment (a double click) would both see the pending ticket and both create it. The lock makes the second one wait, and it then gets a **409** because nothing is left to approve.
+
 **Why approval only for tickets:** reading data is safe and should be fast. Approval is for actions that change something or contact someone.
 
 ---
@@ -279,7 +283,7 @@ graph.invoke({"messages": [HumanMessage("...")], "customer_id": "C1001"}, config
 5. If the user sends another chat message now → **409**: answer the approval first.
 6. User → `POST /chat/approve {"approved": true}` → `Command(resume=...)`
 7. `human_approval` re-runs, `interrupt()` returns `{"approved": true}` → `Command(goto="create_ticket")`
-8. `create_ticket` → INSERT → *"Ticket number: TKT-1 ... resolution within 24 hours"*
+8. `create_ticket` → INSERT → *"Ticket number: TKT-1 ... Expected resolution time: 7 working days"*
 
 ---
 

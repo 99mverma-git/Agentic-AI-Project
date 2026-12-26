@@ -21,7 +21,7 @@ HOW
 
     Examples:
         LLM_PROVIDER=ollama LLM_MODEL=qwen2.5:7b  (free, local)
-        LLM_PROVIDER=groq   LLM_MODEL=llama-3.3-70b-versatile
+        LLM_PROVIDER=groq   LLM_MODEL=openai/gpt-oss-120b
                             GROQ_API_KEY=...       (free tier)
 =========================================================
 """
@@ -41,7 +41,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama")
 
 # The model MUST support tool calling (qwen2.5, qwen3,
-# llama3.1, gpt-oss on Ollama; llama-3.3-70b-versatile on Groq).
+# llama3.1, gpt-oss on Ollama; openai/gpt-oss-120b on Groq).
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0"))
 

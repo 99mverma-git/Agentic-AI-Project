@@ -25,8 +25,18 @@ HOW we detect the human-in-the-loop pause
     When a node calls interrupt(), graph.invoke() returns early
     and the result contains "__interrupt__" with the value passed
     to interrupt(). We turn that into status="awaiting_approval".
+
+WHY one lock per conversation
+    FastAPI runs requests in several threads. Without a lock, a
+    double click on "approve" lets two requests both see the pending
+    ticket and both create it. With the lock the second one waits,
+    then finds nothing left to approve. The lock lives in this
+    process: with several server processes, use a database lock.
 =========================================================
 """
+
+from collections import defaultdict
+from threading import Lock
 
 from langchain_core.messages import HumanMessage
 from langgraph.types import Command
@@ -43,6 +53,13 @@ class NothingToApproveError(Exception):
 class SupportService:
     def __init__(self, graph):
         self.graph = graph
+        self._locks: defaultdict[str, Lock] = defaultdict(Lock)
+        self._locks_guard = Lock()
+
+    def _lock(self, config: dict) -> Lock:
+        """The lock of this conversation: one request at a time per thread_id."""
+        with self._locks_guard:
+            return self._locks[config["configurable"]["thread_id"]]
 
     @staticmethod
     def _config(customer_id: str, session_id: str) -> dict:
@@ -70,22 +87,24 @@ class SupportService:
 
     def chat(self, customer_id: str, session_id: str, message: str) -> dict:
         config = self._config(customer_id, session_id)
-        if self._pending_interrupt(config):
-            raise PendingApprovalError("A ticket is waiting for approval in this session.")
+        with self._lock(config):
+            if self._pending_interrupt(config):
+                raise PendingApprovalError("A ticket is waiting for approval in this session.")
 
-        result = self.graph.invoke(
-            {"messages": [HumanMessage(message)], "customer_id": customer_id}, config)
+            result = self.graph.invoke(
+                {"messages": [HumanMessage(message)], "customer_id": customer_id}, config)
         return self._shape(result)
 
     def approve(self, customer_id: str, session_id: str, approved: bool,
                 summary: str | None = None) -> dict:
         config = self._config(customer_id, session_id)
-        if not self._pending_interrupt(config):
-            raise NothingToApproveError("No ticket is waiting for approval in this session.")
+        with self._lock(config):
+            if not self._pending_interrupt(config):
+                raise NothingToApproveError("No ticket is waiting for approval in this session.")
 
-        # Command(resume=...) continues the paused graph; interrupt() returns this value.
-        result = self.graph.invoke(
-            Command(resume={"approved": approved, "summary": summary}), config)
+            # Command(resume=...) continues the paused graph; interrupt() returns this value.
+            result = self.graph.invoke(
+                Command(resume={"approved": approved, "summary": summary}), config)
         return self._shape(result)
 
     def pending_ticket(self, customer_id: str, session_id: str) -> dict | None:

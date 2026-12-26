@@ -64,7 +64,7 @@ from app import config
 from app import database as db
 from app.prompts import (BILLING_AGENT_PROMPT, NETWORK_AGENT_PROMPT, SUPERVISOR_PROMPT,
                          TICKET_DRAFT_PROMPT)
-from app.rag import answer_question
+from app.rag import answer_question, standalone_question
 from app.state import RouteDecision, SupportState, TicketDraft
 from app.tools import make_billing_tools, make_network_tools
 
@@ -72,6 +72,7 @@ log = logging.getLogger(__name__)
 
 HISTORY_WINDOW = 10        # how many recent messages the LLMs see
 SLA = {"P1": "4 hours", "P2": "24 hours", "P3": "72 hours", "P4": "7 days"}
+BILLING_DISPUTE_TIME = "7 working days"
 
 
 def recent_messages(state: SupportState, n: int = HISTORY_WINDOW) -> list[AnyMessage]:
@@ -79,11 +80,10 @@ def recent_messages(state: SupportState, n: int = HISTORY_WINDOW) -> list[AnyMes
     return [m for m in state["messages"] if isinstance(m, (HumanMessage, AIMessage))][-n:]
 
 
-def last_user_text(state: SupportState) -> str:
-    for m in reversed(state["messages"]):
-        if isinstance(m, HumanMessage):
-            return m.content
-    return ""
+def resolution_time(category: str, priority: str) -> str:
+    """What the policies promise. Billing disputes have their own investigation
+    time (refunds_and_disputes.md), whatever their priority."""
+    return BILLING_DISPUTE_TIME if category == "billing" else SLA[priority]
 
 
 def account_facts(customer_id: str) -> str:
@@ -141,7 +141,8 @@ def build_graph(llm: BaseChatModel, vector_store, checkpointer=None):
 
     # ------------------------------------------------- FAQ (RAG chain, not an agent)
     def faq(state: SupportState):
-        result = answer_question(last_user_text(state), llm, vector_store)
+        question = standalone_question(recent_messages(state), llm)
+        result = answer_question(question, llm, vector_store)
         return {"messages": [AIMessage(content=result["answer"], name="faq_agent")],
                 "sources": result["sources"]}
 
@@ -184,7 +185,7 @@ def build_graph(llm: BaseChatModel, vector_store, checkpointer=None):
         msg = AIMessage(
             content=(f"Your complaint has been registered. Ticket number: TKT-{ticket_id} "
                      f"({t['category']}, priority {t['priority']}). "
-                     f"Expected resolution time: {SLA[t['priority']]}. "
+                     f"Expected resolution time: {resolution_time(t['category'], t['priority'])}. "
                      "You will get updates by SMS."),
             name="ticket_agent")
         return {"messages": [msg], "ticket_id": ticket_id}

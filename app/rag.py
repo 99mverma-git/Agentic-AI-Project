@@ -31,6 +31,8 @@ HOW - two phases
              (cosine similarity of the vectors)
           -> put those chunks in the prompt, numbered [1] [2]..
           -> LLM answers using only that context, with citations
+     A follow-up ("how long is it valid?") is first rewritten into a
+     full question, because the search sees only the question's text.
 
 WHY the FAQ "agent" is a fixed chain, not a tool-calling agent
     For policy questions the steps are always the same:
@@ -40,14 +42,18 @@ WHY the FAQ "agent" is a fixed chain, not a tool-calling agent
 =========================================================
 """
 
+import logging
+
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
 from app import config
-from app.prompts import FAQ_SYSTEM_PROMPT
+from app.prompts import FAQ_SYSTEM_PROMPT, FOLLOW_UP_PROMPT
+
+log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------
@@ -118,6 +124,26 @@ def format_context(docs: list[Document]) -> str:
         where = d.metadata.get("section") or d.metadata.get("title", "")
         parts.append(f"[{i}] (source: {d.metadata['source']} - {where})\n{d.page_content}")
     return "\n\n".join(parts)
+
+
+def standalone_question(messages: list[AnyMessage], llm: BaseChatModel) -> str:
+    """The latest customer message, rewritten so it makes sense without the chat.
+    The first message of a chat needs no rewrite, so it costs no extra LLM call."""
+    *earlier, latest = messages
+    if not earlier:
+        return latest.content
+
+    chat = "\n".join(f"{'Customer' if m.type == 'human' else 'Assistant'}: {m.content}" for m in earlier)
+    try:
+        reply = llm.invoke([
+            SystemMessage(FOLLOW_UP_PROMPT),
+            HumanMessage(f"Conversation:\n{chat}\n\nLatest message: {latest.content}"),
+        ])
+        question = reply.text.strip()
+    except Exception:                          # the original question still gives a usable search
+        log.exception("Follow-up rewrite failed, using the original question")
+        question = ""
+    return question or latest.content
 
 
 def answer_question(question: str, llm: BaseChatModel, store, k: int = config.RETRIEVE_K) -> dict:
