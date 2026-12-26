@@ -167,6 +167,13 @@ def get_customer(customer_id: str) -> dict | None:
     return dict(row) if row else None
 
 
+def list_customers() -> list[dict]:
+    """ID + name of every customer, for the demo account picker in the web UI."""
+    with connect() as conn:
+        rows = conn.execute("SELECT customer_id, name FROM customers ORDER BY customer_id").fetchall()
+    return [dict(r) for r in rows]
+
+
 def get_bills(customer_id: str, limit: int = 3) -> list[dict]:
     with connect() as conn:
         rows = conn.execute(
