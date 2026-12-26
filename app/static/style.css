@@ -1,6 +1,6 @@
 /* Neutral greys, no pure white. Slate = actions. Sand = waiting for a human decision. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --page: #ededeb;
   --panel: #e3e3e0;
   --card: #f6f6f4;
@@ -18,23 +18,22 @@
   --radius: 10px;
   --body: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #2c2e2f;
-    --panel: #343738;
-    --card: #3b3e40;
-    --ink: #ececea;
-    --muted: #b7bbbc;
-    --line: #505456;
-    --bubble: #4a4f52;
-    --accent: #c5ced4;
-    --accent-hover: #d8dfe3;
-    --on-accent: #26292b;
-    --hold: #a8946a;
-    --hold-soft: #48422f;
-    --hold-ink: #ead9ae;
-    --bad: #f0a898;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #2c2e2f;
+  --panel: #343738;
+  --card: #3b3e40;
+  --ink: #ececea;
+  --muted: #b7bbbc;
+  --line: #505456;
+  --bubble: #4a4f52;
+  --accent: #c5ced4;
+  --accent-hover: #d8dfe3;
+  --on-accent: #26292b;
+  --hold: #a8946a;
+  --hold-soft: #48422f;
+  --hold-ink: #ead9ae;
+  --bad: #f0a898;
 }
 
 * { box-sizing: border-box; }
@@ -60,6 +59,10 @@ button, select, textarea { font: inherit; color: inherit; }
 .btn.quiet { background: transparent; border-color: var(--line); }
 .btn.quiet:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 :disabled { opacity: .5; cursor: not-allowed; }
+
+.btn.icon { display: grid; place-items: center; flex: none; width: 40px; padding: 0; }
+.btn.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:root:not([data-theme="dark"]) .sun, :root[data-theme="dark"] .moon { display: none; }
 
 /* ---------- header ---------- */
 .top {
@@ -172,7 +175,7 @@ button, select, textarea { font: inherit; color: inherit; }
   .top { padding: 10px 16px; gap: 10px; }
   .brand span, .picker span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .top-actions { gap: 8px; }
-  .top-actions .btn { padding: 0 12px; }
+  .top-actions .btn:not(.icon) { padding: 0 12px; }
   .views { display: flex; border-bottom: 1px solid var(--line); }
   .views button { flex: 1; min-height: 44px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); font-weight: 600; cursor: pointer; }
   .views button[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); }
@@ -181,4 +184,7 @@ button, select, textarea { font: inherit; color: inherit; }
   .account { padding: 20px 16px; }
   .log { padding: 20px 16px; }
   .composer { padding: 8px 16px 16px; }
+}
+@media (max-width: 480px) {
+  .brand { font-size: 0; }          /* logo only: leaves room for the customer's name */
 }

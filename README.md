@@ -88,6 +88,7 @@ uvicorn app.api:app --reload          # web UI: http://localhost:8000   Swagger 
 The web UI is a customer chat screen. Pick a demo customer, ask a question, and see which agent answered.
 When you complain, the drafted ticket appears in the chat: edit the summary, then raise it or discard it.
 Under each reply there are a few next questions to click, picked by rules (no extra LLM call).
+The button in the top right corner switches between the light and dark themes.
 The side panel shows the customer's bill, data usage, outages and tickets.
 
 ![Ticket approval in the web UI](docs/images/web-ui.png)

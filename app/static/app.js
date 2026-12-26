@@ -367,6 +367,22 @@ async function start() {
   }
 }
 
+// ---------------------------------------------------------------- theme
+// index.html sets the first theme before the page is drawn.
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("theme").ariaLabel = $("theme").title = `Switch to ${theme === "dark" ? "light" : "dark"} theme`;
+}
+setTheme(document.documentElement.dataset.theme);
+$("theme").addEventListener("click", () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  store.set("theme", theme);
+  setTheme(theme);
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (event) => {
+  if (!store.get("theme")) setTheme(event.matches ? "dark" : "light");
+});
+
 // ---------------------------------------------------------------- events
 function fitInput() {
   input.style.height = "auto";
