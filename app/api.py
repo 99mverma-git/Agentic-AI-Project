@@ -8,6 +8,7 @@ WHAT
                         (or a ticket waiting for approval)
     POST /chat/approve  approve / reject the pending ticket
     GET  /chat/pending  the ticket draft waiting for approval, if any
+    GET  /chat/suggestions  next questions that fit the latest reply
     GET  /history       conversation so far
     GET  /tickets       tickets created for the customer
     GET  /account       plan, bills, usage and outages for the side panel
@@ -92,6 +93,7 @@ class ChatResponse(BaseModel):
     sources: list[str] = []
     ticket: dict | None = None        # filled when status == awaiting_approval
     ticket_id: int | None = None      # filled after a ticket is created
+    suggestions: list[str] = []       # messages the customer may want to send next
 
 
 def _check_customer(customer_id: str):
@@ -138,6 +140,12 @@ def approve(req: ApproveRequest, request: Request):
 def pending(customer_id: str, request: Request, session_id: str = "default"):
     _check_customer(customer_id)
     return {"ticket": request.app.state.service.pending_ticket(customer_id, session_id)}
+
+
+@app.get("/chat/suggestions")
+def suggestions(customer_id: str, request: Request, session_id: str = "default"):
+    _check_customer(customer_id)
+    return request.app.state.service.suggestions(customer_id, session_id)
 
 
 @app.get("/history")
