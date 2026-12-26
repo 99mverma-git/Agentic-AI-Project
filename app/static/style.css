@@ -1,37 +1,39 @@
-/* Teal = TelcoOne and the customer's actions. Amber = waiting for a human decision. */
+/* Neutral greys, no pure white. Slate = actions. Sand = waiting for a human decision. */
 :root {
   color-scheme: light dark;
-  --page: #fbfcfc;
-  --panel: #e8efed;
-  --card: #ffffff;
-  --ink: #14231f;
-  --muted: #52635e;
-  --line: #ccd8d4;
-  --accent: #006b5b;
-  --accent-hover: #00574a;
-  --on-accent: #ffffff;
-  --hold: #f0ae1a;
-  --hold-soft: #fff5dc;
-  --hold-ink: #6d4a00;
-  --bad: #a92b1d;
+  --page: #ededeb;
+  --panel: #e3e3e0;
+  --card: #f6f6f4;
+  --ink: #2b2d2e;
+  --muted: #595d5f;
+  --line: #cdcecb;
+  --bubble: #d8dbdc;
+  --accent: #4b5660;
+  --accent-hover: #3c464f;
+  --on-accent: #f6f6f4;
+  --hold: #b9a57c;
+  --hold-soft: #e9e2d2;
+  --hold-ink: #5c4a22;
+  --bad: #94402f;
   --radius: 10px;
   --body: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #101817;
-    --panel: #16211f;
-    --card: #1c2927;
-    --ink: #e6efec;
-    --muted: #9db0aa;
-    --line: #31413d;
-    --accent: #5fd0ba;
-    --accent-hover: #7fdcca;
-    --on-accent: #06251f;
-    --hold: #e5a823;
-    --hold-soft: #2e2612;
-    --hold-ink: #f4cd74;
-    --bad: #ff9a8b;
+    --page: #2c2e2f;
+    --panel: #343738;
+    --card: #3b3e40;
+    --ink: #ececea;
+    --muted: #b7bbbc;
+    --line: #505456;
+    --bubble: #4a4f52;
+    --accent: #c5ced4;
+    --accent-hover: #d8dfe3;
+    --on-accent: #26292b;
+    --hold: #a8946a;
+    --hold-soft: #48422f;
+    --hold-ink: #ead9ae;
+    --bad: #f0a898;
   }
 }
 
@@ -114,7 +116,7 @@ button, select, textarea { font: inherit; color: inherit; }
 .msg { overflow-wrap: anywhere; }
 .msg.customer {
   align-self: flex-end; max-width: 85%; padding: 10px 16px; white-space: pre-wrap;
-  background: var(--accent); color: var(--on-accent); border-radius: 16px 16px 4px 16px;
+  background: var(--bubble); border-radius: 16px 16px 4px 16px;
 }
 .agent-name { font-size: .875rem; font-weight: 600; color: var(--accent); margin-bottom: 2px; }
 .text { display: grid; gap: 10px; }
