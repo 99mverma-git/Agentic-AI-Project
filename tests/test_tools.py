@@ -68,3 +68,13 @@ def test_outage_advice_follows_the_policy(monkeypatch, now, advice):
     t = tools_by_name(make_network_tools("C1001"))
     for result in (t["check_my_area_outages"].invoke({}), t["check_city_outages"].invoke({"city": "Noida"})):
         assert advice in json.loads(result)["active_outages"][0]["ticket_advice"]
+
+
+def test_bill_with_extra_data_carries_the_usage():
+    # Regression test: the agent told the customer to check their own data usage.
+    t = tools_by_name(make_billing_tools("C1001"))
+    usage = {"used_gb": 55.0, "plan_limit_gb": 45.0, "over_limit_gb": 10.0}
+    assert json.loads(t["get_current_bill"].invoke({}))["data_usage"] == usage
+    november, october = json.loads(t["get_bill_history"].invoke({"months": 2}))
+    assert november["data_usage"] == usage
+    assert "data_usage" not in october                       # no extra data that month
