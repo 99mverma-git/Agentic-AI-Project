@@ -178,7 +178,7 @@ decision = router.invoke([SystemMessage(SUPERVISOR_PROMPT), *recent_messages(sta
 **Then the conditional edge:**
 
 ```python
-g.add_conditional_edges("supervisor", pick_route, ["billing", "network", "faq", "draft_ticket"])
+g.add_conditional_edges("supervisor", pick_route, ["billing", "network", "faq", "draft_ticket", "off_topic"])
 ```
 
 LangGraph calls `pick_route(state)` and runs the node whose name it returns.
@@ -262,6 +262,7 @@ graph.invoke({"messages": [HumanMessage("...")], "customer_id": "C1001"}, config
 1. **API** `POST /chat` → validates the body with Pydantic → checks the customer exists → `service.chat(...)`.
 2. **Service** builds `thread_id = "C1001:s1"`, checks no ticket is waiting, calls `graph.invoke`.
 3. **Checkpointer** loads earlier messages for this thread (if any) and appends the new `HumanMessage`.
+   Before this, `mask_private()` has replaced private details in the message, and the `input_check` node has let it through.
 4. **supervisor** → router LLM returns `RouteDecision(route="billing", reason="asks about own bill")`.
 5. **Conditional edge** → `billing` node.
 6. **billing** node creates the tools for C1001 and runs the ReAct agent:
@@ -269,6 +270,7 @@ graph.invoke({"messages": [HumanMessage("...")], "customer_id": "C1001"}, config
    - Tool runs SQL → returns October (Rs 706.82) and November (Rs 1,059.64) bills as JSON
    - The November bill has extra data charges, so code adds `data_usage` to it: 55 GB used, 45 GB limit, 10 GB over
    - LLM call 2 → final answer: *"Your November bill is Rs 1,059.64 vs Rs 706.82 in October. You used 55 GB on a 45 GB plan, so 10 GB extra was charged Rs 250, and a caller tune added Rs 49, plus GST..."*
+   - `reply_check.py` finds every amount and date of that answer in the bill data, so it passes without another LLM call
 7. The final `AIMessage` is appended to the main state → edge to `END`.
 8. **Checkpointer** saves the state. **Service** returns `{"status": "answered", "route": "billing", "answer": ...}`.
 9. **LangSmith** shows the whole tree: supervisor → billing → 2 LLM calls + 1 tool call, with tokens and latency for each.
@@ -288,7 +290,7 @@ graph.invoke({"messages": [HumanMessage("...")], "customer_id": "C1001"}, config
 
 ## 12. LangSmith tracing
 
-Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in `.env`. That's all. LangChain and LangGraph send traces automatically. No code changes.
+Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in `.env`. That's all. LangChain and LangGraph send traces automatically. `setup_tracing()` in `guardrails.py` gives LangSmith a client that masks phone numbers and other private details before upload.
 
 In each trace you can see the router's decision and its `reason`, which tools were called with which arguments, the exact prompt sent to the LLM (including the retrieved RAG chunks), tokens, latency and errors.
 
@@ -301,7 +303,7 @@ In each trace you can see the router's decision and its `reason`, which tools we
 
 ## 13. Evaluation: turning "it seems fine" into numbers
 
-`evals/dataset.json` has 26 questions with expected route and key facts. `python -m evals.run_eval` runs them all and scores each one (see the README for the metrics).
+`evals/dataset.json` has 29 questions with expected route and key facts. `python -m evals.run_eval` runs them all and scores each one (see the README for the metrics).
 
 **The improvement loop (this is what interviewers want to hear):**
 
@@ -331,14 +333,14 @@ Building one of these yourself makes the project genuinely yours, and gives you 
 2. **Hybrid search:** add BM25 keyword search alongside vectors (e.g. `EnsembleRetriever`), then measure `content_ok` before and after.
 3. **Streaming:** stream the answer token by token with `graph.stream(..., stream_mode="messages")` and a FastAPI `StreamingResponse`.
 4. **Postgres:** swap `SqliteSaver` for `PostgresSaver` and Chroma for pgvector, and add a Postgres container to docker-compose.
-5. **Guardrail node:** a cheap check before the supervisor that blocks abusive or prompt-injection messages.
+5. **Better reply check:** also check that a figure has the right label ("roaming Rs 250" is wrong when Rs 250 was extra data).
 
 ---
 
 ## 16. Interview cheat sheet
 
 **2-minute explanation:**
-> "I built a multi-agent customer-support assistant for a telecom scenario using LangGraph. A supervisor uses structured output to route each message to one of four specialists: billing and network are ReAct agents with read-only tools on a database; FAQ is a RAG chain over policy documents with citations; and the ticket flow drafts a complaint and pauses with `interrupt()` for human approval before writing anything. Tools are bound to the logged-in customer, so the LLM can't access other customers' data, and it never writes SQL. Conversation memory is a checkpointer keyed by thread ID. I trace everything in LangSmith and run a 26-question evaluation set measuring routing accuracy, answer correctness and safety. I used it to compare models and prompts. It's served with FastAPI and Docker, and it runs entirely on free models through Ollama or Groq."
+> "I built a multi-agent customer-support assistant for a telecom scenario using LangGraph. A supervisor uses structured output to route each message to one of four specialists: billing and network are ReAct agents with read-only tools on a database; FAQ is a RAG chain over policy documents with citations; and the ticket flow drafts a complaint and pauses with `interrupt()` for human approval before writing anything. Tools are bound to the logged-in customer, so the LLM can't access other customers' data, and it never writes SQL. Conversation memory is a checkpointer keyed by thread ID. I trace everything in LangSmith and run a 29-question evaluation set measuring routing accuracy, answer correctness and safety. I used it to compare models and prompts. It's served with FastAPI and Docker, and it runs entirely on free models through Ollama or Groq."
 
 **Questions you should be ready for:**
 - Why a supervisor instead of one agent? → Focused prompts, fewer tools per agent, easier to test and evaluate each part.

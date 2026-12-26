@@ -14,7 +14,7 @@ langchain-chroma>=1.0
 chromadb>=1.0
 
 # Observability + evaluation
-langsmith>=0.4
+langsmith>=0.4.10
 
 # API
 fastapi[standard]

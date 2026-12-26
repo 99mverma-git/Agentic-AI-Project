@@ -37,12 +37,12 @@ from typing import Literal
 from langgraph.graph import MessagesState
 from pydantic import BaseModel, Field
 
-Route = Literal["billing", "network", "faq", "ticket"]
+Route = Literal["billing", "network", "faq", "ticket", "off_topic"]
 
 
 class SupportState(MessagesState):
     customer_id: str                 # set by the API from the logged-in user
-    route: Route | None              # supervisor's decision for the current turn
+    route: Route | Literal["blocked"] | None   # supervisor's decision, or "blocked" by the input check
     sources: list[str]               # policy files used by the FAQ agent
     ticket_draft: dict | None        # ticket waiting for human approval
     ticket_id: int | None            # set after the ticket is created
@@ -50,7 +50,7 @@ class SupportState(MessagesState):
 
 class RouteDecision(BaseModel):
     """Which specialist should handle the customer's latest message."""
-    route: Route = Field(description="billing, network, faq or ticket")
+    route: Route = Field(description="billing, network, faq, ticket or off_topic")
     reason: str = Field(description="One short sentence explaining the choice")
 
 

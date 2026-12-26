@@ -90,7 +90,7 @@ QUESTIONS = [
 
 AFTER_BILLING_TICKET = ["Do I pay a late fee on a disputed amount?"]
 AFTER_TICKET = ["What if my complaint is not resolved in time?", "Is there an outage in my area?"]
-AFTER_DISCARD = ["Explain my latest bill", "Is there an outage in my area?", "What plans do you offer?"]
+GENERAL = ["Explain my latest bill", "Is there an outage in my area?", "What plans do you offer?"]
 
 
 def _topics(text: str) -> set[str]:
@@ -115,9 +115,12 @@ def suggest(customer_id: str, route: str | None, asked: list[str], answer: str,
     def new(texts: list[str]) -> list[str]:
         return [t for t in texts if t.casefold() not in already]
 
+    if route in ("blocked", "off_topic"):
+        return new(GENERAL)
+
     if route == "ticket":
         if not ticket_id:
-            return new(AFTER_DISCARD)
+            return new(GENERAL)
         billing_ticket = "(billing," in answer
         return new((AFTER_BILLING_TICKET if billing_ticket else []) + AFTER_TICKET)
 
