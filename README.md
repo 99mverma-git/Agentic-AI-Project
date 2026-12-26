@@ -176,7 +176,7 @@ python -m evals.run_eval --delay 3        # with Groq free tier, to respect rate
 ## Tests
 
 ```bash
-pytest          # 114 tests, ~2 seconds, no LLM or Ollama needed
+pytest          # 116 tests, ~2 seconds, no LLM or Ollama needed
 ```
 The tests use a scripted fake LLM, so they check the wiring: routing, tool loops, real DB data reaching the agent, RAG citations, approval flow (nothing is written before approval), memory per thread, customer isolation, and API error codes.
 

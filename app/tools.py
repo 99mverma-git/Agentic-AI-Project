@@ -56,6 +56,20 @@ def _to_text(data) -> str:
 # ---------------------------------------------------------
 # Billing tools
 # ---------------------------------------------------------
+def bills_with_usage(customer_id: str, limit: int) -> list[dict]:
+    """Bills, newest first. A bill with extra data charges also carries that
+    month's data usage. Small models often skip the second tool call and tell
+    the customer to check their usage, so code adds it here."""
+    bills = db.get_bills(customer_id, limit=limit)
+    usage = db.get_usage(customer_id)                # latest month only
+    for bill in bills:
+        if usage and bill["extra_data"] > 0 and bill["month"] == usage["month"]:
+            bill["data_usage"] = {
+                "used_gb": usage["data_gb"], "plan_limit_gb": usage["data_limit_gb"],
+                "over_limit_gb": round(usage["data_gb"] - usage["data_limit_gb"], 2)}
+    return bills
+
+
 def make_billing_tools(customer_id: str) -> list[BaseTool]:
 
     @tool
@@ -63,7 +77,7 @@ def make_billing_tools(customer_id: str) -> list[BaseTool]:
         """Get the customer's latest bill with a line-by-line breakdown
         (plan charge, extra data, roaming, value-added services, tax, total,
         due date, paid/unpaid). Use for any question about the current bill."""
-        bills = db.get_bills(customer_id, limit=1)
+        bills = bills_with_usage(customer_id, limit=1)
         return _to_text(bills[0]) if bills else "No bills found."
 
     @tool
@@ -71,7 +85,7 @@ def make_billing_tools(customer_id: str) -> list[BaseTool]:
         """Get the last N bills (default 3). Use this to COMPARE bills,
         for example when the customer asks why the bill went up."""
         months = max(1, min(int(months), 12))       # never trust LLM input blindly
-        return _to_text(db.get_bills(customer_id, limit=months))
+        return _to_text(bills_with_usage(customer_id, limit=months))
 
     @tool
     def get_data_usage() -> str:

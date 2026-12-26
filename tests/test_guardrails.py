@@ -233,3 +233,13 @@ def test_ticket_draft_with_invented_amount_is_corrected(make_service):
     claim = ticket("Customer says they were charged Rs 77 for a caller tune.")     # their claim is kept
     llm = ScriptedLLM(structured=[route("ticket"), claim])
     assert make_service(llm).chat("C1001", "s3", ask)["ticket"]["summary"] == claim.summary
+
+
+def test_usage_that_comes_with_the_bill_passes_the_reply_check(make_service):
+    # The bill tools add GB used, limit and GB over: a correct answer needs no rewrite.
+    answer = "You used 55 GB on a 45 GB plan, so 10 GB over the limit cost Rs 250."
+    llm = ScriptedLLM(structured=[RouteDecision(route="billing", reason="test")],
+                      replies=[tool_call("get_bill_history", {"months": 2}), answer])
+    assert make_service(llm).chat("C1001", "s1", "Why is my bill so high?")["answer"] == answer
+    assert "over_limit_gb" in llm.seen[1][-1].content
+    assert len(llm.seen) == 2

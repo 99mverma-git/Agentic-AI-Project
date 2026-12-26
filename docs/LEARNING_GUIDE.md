@@ -268,13 +268,12 @@ graph.invoke({"messages": [HumanMessage("...")], "customer_id": "C1001"}, config
 6. **billing** node creates the tools for C1001 and runs the ReAct agent:
    - LLM call 1 → tool call `get_bill_history(months=2)`
    - Tool runs SQL → returns October (Rs 706.82) and November (Rs 1,059.64) bills as JSON
-   - LLM call 2 → sees `extra_data: 250` → tool call `get_data_usage()`
-   - Tool → `data_gb: 55, data_limit_gb: 45`
-   - LLM call 3 → final answer: *"Your November bill is Rs 1,059.64 vs Rs 706.82 in October. You used 55 GB on a 45 GB plan, so 10 GB extra was charged Rs 250, and a caller tune added Rs 49, plus GST..."*
+   - The November bill has extra data charges, so code adds `data_usage` to it: 55 GB used, 45 GB limit, 10 GB over
+   - LLM call 2 → final answer: *"Your November bill is Rs 1,059.64 vs Rs 706.82 in October. You used 55 GB on a 45 GB plan, so 10 GB extra was charged Rs 250, and a caller tune added Rs 49, plus GST..."*
    - `reply_check.py` finds every amount and date of that answer in the bill data, so it passes without another LLM call
 7. The final `AIMessage` is appended to the main state → edge to `END`.
 8. **Checkpointer** saves the state. **Service** returns `{"status": "answered", "route": "billing", "answer": ...}`.
-9. **LangSmith** shows the whole tree: supervisor → billing → 3 LLM calls + 2 tool calls, with tokens and latency for each.
+9. **LangSmith** shows the whole tree: supervisor → billing → 2 LLM calls + 1 tool call, with tokens and latency for each.
 
 ## 11. Follow a request: "Raise a complaint about the caller tune charge"
 
