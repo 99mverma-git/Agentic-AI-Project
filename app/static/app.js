@@ -101,7 +101,7 @@ function richText(text) {
 
 // ---------------------------------------------------------------- conversation
 function add(node) {
-  log.querySelector(".intro")?.remove();
+  for (const old of log.querySelectorAll(".intro, .next")) old.remove();
   log.append(node);
   scroll.scrollTop = scroll.scrollHeight;
   return node;
@@ -132,6 +132,15 @@ function addProblem(text, action, onAction) {
   button.onclick = () => { if (!busy) { node.remove(); onAction(); } };
 }
 
+const starterList = (texts) => el("div", { className: "starters" }, ...texts.map((text) =>
+  el("button", { type: "button", textContent: text, onclick: () => send(text) })));
+
+// Next questions under the latest reply. add() removes them when the chat moves on.
+function addSuggestions(texts = []) {
+  if (!texts.length) return;
+  add(el("section", { className: "next" }, el("p", { textContent: "You can ask next" }), starterList(texts)));
+}
+
 function addIntro(account) {
   const [bill, previous] = account.bills;
   const starters = [
@@ -145,8 +154,7 @@ function addIntro(account) {
   log.replaceChildren(el("section", { className: "intro" },
     el("h2", { textContent: `Hello ${account.customer.name.split(" ")[0]}, how can we help?` }),
     el("p", { textContent: "Ask about your bill, the network, or our policies. If you need to complain, the assistant drafts a ticket and you decide whether to raise it." }),
-    el("div", { className: "starters" }, ...starters.map((text) =>
-      el("button", { type: "button", textContent: text, onclick: () => send(text) })))));
+    starterList(starters)));
 }
 
 function addTicket(draft) {
@@ -186,6 +194,7 @@ function addTicket(draft) {
       field.replaceWith(el("p", { className: "summary", textContent: approved ? text : draft.summary }));
       actions.remove();
       addAgent("ticket_agent", reply.answer);
+      addSuggestions(reply.suggestions);
       if (reply.ticket_id) loadAccount().catch(() => {});   // the ticket exists even if the panel can't refresh
     } catch (error) {
       stopWaiting();
@@ -217,6 +226,7 @@ async function request(text) {
     stopWaiting();
     addAgent(ROUTE_AGENT[reply.route], reply.answer, reply.sources);
     if (reply.status === "awaiting_approval") addTicket(reply.ticket);
+    else addSuggestions(reply.suggestions);
   } catch (error) {
     stopWaiting();
     if (error.status === 409) addProblem("A ticket is waiting for your decision in this chat.", "Show ticket", openSession);
@@ -314,8 +324,9 @@ async function openSession() {
   log.replaceChildren();
   try {
     const where = { customer_id: customerId, session_id: sessionId };
-    const [account, history, pending] = await Promise.all([
-      loadAccount(), api("/history", where), api("/chat/pending", where)]);
+    const [account, history, pending, suggestions] = await Promise.all([
+      loadAccount(), api("/history", where), api("/chat/pending", where),
+      api("/chat/suggestions", where)]);
     if (!history.length) addIntro(account);
     for (const m of history) m.role === "customer" ? addCustomer(m.content) : addAgent(m.role, m.content);
     const last = history.at(-1);
@@ -324,6 +335,8 @@ async function openSession() {
       addTicket(pending.ticket);
     } else if (last?.role === "customer") {
       addProblem("This message did not get a reply.", "Ask again", () => request(last.content));
+    } else {
+      addSuggestions(suggestions);
     }
   } catch (error) {
     log.replaceChildren();
@@ -353,6 +366,22 @@ async function start() {
     addProblem(error.message, "Try again", start);
   }
 }
+
+// ---------------------------------------------------------------- theme
+// index.html sets the first theme before the page is drawn.
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("theme").ariaLabel = $("theme").title = `Switch to ${theme === "dark" ? "light" : "dark"} theme`;
+}
+setTheme(document.documentElement.dataset.theme);
+$("theme").addEventListener("click", () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  store.set("theme", theme);
+  setTheme(theme);
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (event) => {
+  if (!store.get("theme")) setTheme(event.matches ? "dark" : "light");
+});
 
 // ---------------------------------------------------------------- events
 function fitInput() {
