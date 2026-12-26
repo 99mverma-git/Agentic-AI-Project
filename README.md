@@ -87,6 +87,7 @@ uvicorn app.api:app --reload          # web UI: http://localhost:8000   Swagger 
 ```
 The web UI is a customer chat screen. Pick a demo customer, ask a question, and see which agent answered.
 When you complain, the drafted ticket appears in the chat: edit the summary, then raise it or discard it.
+Under each reply there are a few next questions to click, picked by rules (no extra LLM call).
 The side panel shows the customer's bill, data usage, outages and tickets.
 
 ![Ticket approval in the web UI](docs/images/web-ui.png)
@@ -158,7 +159,7 @@ python -m evals.run_eval --delay 3        # with Groq free tier, to respect rate
 ## Tests
 
 ```bash
-pytest          # 28 tests, ~1 second, no LLM or Ollama needed
+pytest          # 36 tests, ~1 second, no LLM or Ollama needed
 ```
 The tests use a scripted fake LLM, so they check the wiring: routing, tool loops, real DB data reaching the agent, RAG citations, approval flow (nothing is written before approval), memory per thread, customer isolation, and API error codes.
 
@@ -176,6 +177,7 @@ telco-support-agent/
 │   ├── state.py       # graph state + structured output schemas
 │   ├── graph.py       # the LangGraph: supervisor, specialists, approval
 │   ├── service.py     # chat / approve / history used by API, CLI, evals
+│   ├── suggestions.py # next questions shown under each reply
 │   ├── api.py         # FastAPI endpoints, also serves the web UI
 │   ├── static/        # web UI: plain HTML, CSS and JavaScript, no build step
 │   └── cli.py         # terminal chat

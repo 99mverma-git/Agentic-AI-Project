@@ -108,6 +108,8 @@ button, select, textarea { font: inherit; color: inherit; }
   text-align: left; padding: 13px 0; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer;
 }
 .starters button:hover { color: var(--accent); }
+.next p { font-size: .875rem; color: var(--muted); margin-bottom: 6px; }
+.next .starters button { padding: 10px 0; }
 
 .msg { overflow-wrap: anywhere; }
 .msg.customer {

@@ -31,6 +31,8 @@ HOW we detect the human-in-the-loop pause
 from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 
+from app.suggestions import suggest
+
 
 class PendingApprovalError(Exception):
     """A ticket is waiting for approval; answer it before chatting."""
@@ -66,7 +68,18 @@ class SupportService:
         return {"status": "answered", "route": result.get("route"),
                 "answer": result["messages"][-1].content,
                 "sources": result.get("sources") or [],
-                "ticket_id": result.get("ticket_id")}
+                "ticket_id": result.get("ticket_id"),
+                "suggestions": self._suggest(result)}
+
+    @staticmethod
+    def _suggest(state: dict) -> list[str]:
+        """Next questions that fit the latest reply (none if it is not the agent's turn that ended)."""
+        messages = state.get("messages") or []
+        if not messages or messages[-1].type == "human":
+            return []
+        return suggest(state["customer_id"], state.get("route"),
+                       [m.content for m in messages if m.type == "human"],
+                       messages[-1].content, state.get("ticket_id"))
 
     def chat(self, customer_id: str, session_id: str, message: str) -> dict:
         config = self._config(customer_id, session_id)
@@ -92,6 +105,10 @@ class SupportService:
         """The draft waiting for approval, so a UI can show it again after a page reload."""
         pending = self._pending_interrupt(self._config(customer_id, session_id))
         return pending["ticket"] if pending else None
+
+    def suggestions(self, customer_id: str, session_id: str) -> list[str]:
+        """Suggestions for the saved chat, so a UI can show them again after a page reload."""
+        return self._suggest(self.graph.get_state(self._config(customer_id, session_id)).values or {})
 
     def history(self, customer_id: str, session_id: str) -> list[dict]:
         state = self.graph.get_state(self._config(customer_id, session_id))
