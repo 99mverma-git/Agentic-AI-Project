@@ -84,7 +84,9 @@ def make_billing_tools(customer_id: str) -> list[BaseTool]:
     @tool
     def get_plan_details() -> str:
         """Get the customer's current plan name, monthly price and city."""
-        return _to_text(db.get_customer(customer_id))
+        customer = dict(db.get_customer(customer_id) or {})
+        customer.pop("name", None)          # not needed for an answer, so the LLM and traces never see it
+        return _to_text(customer)
 
     return [get_current_bill, get_bill_history, get_data_usage, get_plan_details]
 

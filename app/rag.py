@@ -47,11 +47,12 @@ import logging
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
 from app import config
 from app.prompts import FAQ_SYSTEM_PROMPT, FOLLOW_UP_PROMPT
+from app.reply_check import Facts, correction, unsupported_figures
 
 log = logging.getLogger(__name__)
 
@@ -156,9 +157,24 @@ def answer_question(question: str, llm: BaseChatModel, store, k: int = config.RE
         SystemMessage(FAQ_SYSTEM_PROMPT),
         HumanMessage(f"Context:\n{format_context(docs)}\n\nCustomer question: {question}"),
     ]
-    reply = llm.invoke(messages)
+    answer = llm.invoke(messages).text
     sources = sorted({d.metadata["source"] for d in docs})
-    return {"answer": reply.content, "sources": sources}
+
+    # Every amount in the answer must come from the policy text (see reply_check.py).
+    facts = Facts().add_text("\n".join(d.page_content for d in docs)).add_multiples(question)
+    if bad := unsupported_figures(answer, facts, question):
+        log.warning("faq: figures not in the policies: %s", bad)
+        try:
+            answer = llm.invoke([*messages, AIMessage(answer), HumanMessage(correction(bad))]).text
+        except Exception:
+            log.exception("faq: rewrite failed")
+            answer = ""
+        if not answer or unsupported_figures(answer, facts, question):
+            best = docs[0]                     # the closest policy section, word for word
+            return {"answer": "I could not confirm every figure in my answer, so here is what our policy says:\n\n"
+                              + best.page_content.split("\n", 1)[-1],
+                    "sources": [best.metadata["source"]]}
+    return {"answer": answer, "sources": sources}
 
 
 if __name__ == "__main__":

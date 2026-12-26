@@ -199,9 +199,9 @@ def run_local(examples, use_judge: bool, delay: float):
 # Mode 2: LangSmith experiment
 # ---------------------------------------------------------
 def run_langsmith(examples, use_judge: bool):
-    from langsmith import Client
+    from app.guardrails import langsmith_client
 
-    client = Client()                                   # reads LANGSMITH_API_KEY
+    client = langsmith_client()                                   # reads LANGSMITH_API_KEY
     if not client.has_dataset(dataset_name=LANGSMITH_DATASET):
         ds = client.create_dataset(LANGSMITH_DATASET, description="TelcoOne support agent eval set")
         client.create_examples(dataset_id=ds.id, examples=[

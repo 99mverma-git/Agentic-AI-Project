@@ -158,7 +158,7 @@ def test_faq_follow_up_is_rewritten_with_context(make_service):
     # Regression test: "How long is it valid?" used to be searched on its own.
     full_question = "How long is a roaming pack valid?"
     llm = ScriptedLLM(structured=[route("faq"), route("faq")],
-                      replies=["Packs start at Rs 599 [1].", full_question, "7 days [1]."])
+                      replies=["Activate a pack before you travel [1].", full_question, "7 days [1]."])
     service = make_service(llm)
     service.chat("C1001", "s1", "Tell me about roaming packs")
     reply = service.chat("C1001", "s1", "How long is it valid?")
