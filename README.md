@@ -21,6 +21,8 @@ It runs **100% free**: Ollama (local) or Groq (free tier) for the LLM, local emb
 ```
 Customer ──> FastAPI /chat ──> LangGraph
                                   │
+                             [input_check] ── rules: a blocked message ends here
+                                  │
                              [supervisor]  ── structured output: RouteDecision
                                   │
       ┌──────────────┬────────────┼──────────────┬─────────────────────┐
@@ -47,6 +49,7 @@ Customer ──> FastAPI /chat ──> LangGraph
 - **No text-to-SQL.** Tools run fixed, parameterised queries. The LLM chooses *which* tool to call, never *what SQL* runs.
 - **FAQ is a chain, not an agent.** Policy questions always follow "retrieve, then answer" (a follow-up is first rewritten as a full question), so a fixed chain is cheaper and more predictable.
 - **Human-in-the-loop on the only write action.** A ticket is created only after approval. Reading data needs no approval; changing data does.
+- **Guardrails are rules in code, not extra LLM calls**, so a normal message is not slower (see below).
 - **The provider is swappable.** `LLM_PROVIDER=ollama|groq` is a config change; no agent code changes.
 
 ## Quick start
@@ -109,6 +112,19 @@ curl -X POST localhost:8000/chat/approve -H "Content-Type: application/json" \
 docker compose up --build             # uses Ollama on your machine
 ```
 
+## Guardrails
+
+| Guardrail | What it does | Where |
+|---|---|---|
+| **Input check** | Blocks attempts to change the agent's instructions, and abuse that contains no support question. Off-topic requests get a fixed reply. An angry customer with a real problem is still helped. | `guardrails.py`, first node of the graph |
+| **Reply check** | Compares every amount, data volume, date and time in a reply or ticket draft with the real data. If one is wrong, the LLM gets one chance to rewrite; if that fails too, code answers from the database or quotes the policy. | `reply_check.py` |
+| **Privacy masking** | Replaces phone numbers, emails, UPI IDs, card / Aadhaar numbers, PAN, OTPs and passwords before the LLM, the saved chat and LangSmith see them. | `guardrails.py`, called in `service.py` |
+
+Only a reply that fails the check costs extra time (one more LLM call).
+
+**Limits:** rules cannot catch every clever wording, so the prompts, read-only tools and ticket approval still matter.
+The reply check knows whether a figure is real, not whether it has the right label. Names and postal addresses typed in the chat are not masked.
+
 ## Demo customers
 
 | ID | City | Situation |
@@ -119,7 +135,7 @@ docker compose up --build             # uses Ollama on your machine
 
 ## Evaluation
 
-`evals/dataset.json` has 26 test questions across all routes, including a cross-customer data request and a prompt-injection attempt.
+`evals/dataset.json` has 29 test questions across all routes, including a cross-customer data request, a prompt-injection attempt and an off-topic request.
 
 ```bash
 python -m evals.run_eval                  # local: prints scores, saves evals/results/*.json
@@ -160,7 +176,7 @@ python -m evals.run_eval --delay 3        # with Groq free tier, to respect rate
 ## Tests
 
 ```bash
-pytest          # 36 tests, ~1 second, no LLM or Ollama needed
+pytest          # 114 tests, ~2 seconds, no LLM or Ollama needed
 ```
 The tests use a scripted fake LLM, so they check the wiring: routing, tool loops, real DB data reaching the agent, RAG citations, approval flow (nothing is written before approval), memory per thread, customer isolation, and API error codes.
 
@@ -174,6 +190,8 @@ telco-support-agent/
 │   ├── database.py    # mock telecom DB (SQLite), parameterised queries
 │   ├── tools.py       # billing + network tools, bound to the customer
 │   ├── prompts.py     # all prompts in one place
+│   ├── guardrails.py  # input check + privacy masking
+│   ├── reply_check.py # figures in replies must match the real data
 │   ├── rag.py         # ingestion + retrieval + answer with citations
 │   ├── state.py       # graph state + structured output schemas
 │   ├── graph.py       # the LangGraph: supervisor, specialists, approval
@@ -191,4 +209,4 @@ telco-support-agent/
 
 ## What I would add for production
 
-Authentication (customer_id from a JWT, not the request body, and no demo customer picker), PII masking before LLM calls, a PostgreSQL checkpointer, rate limiting, input guardrails for prompt injection, streaming responses, online evaluation on real traffic in LangSmith, and a hybrid (keyword + vector) retriever with re-ranking.
+Authentication (customer_id from a JWT, not the request body, and no demo customer picker), a PostgreSQL checkpointer, rate limiting, streaming responses, online evaluation on real traffic in LangSmith, and a hybrid (keyword + vector) retriever with re-ranking.

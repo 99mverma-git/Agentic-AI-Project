@@ -41,6 +41,7 @@ from threading import Lock
 from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 
+from app.guardrails import mask_private, setup_tracing
 from app.suggestions import suggest
 
 
@@ -104,8 +105,9 @@ class SupportService:
             if self._pending_interrupt(config):
                 raise PendingApprovalError("A ticket is waiting for approval in this session.")
 
+            # Masked here, before anything else sees it: the LLM, the saved chat and the traces.
             result = self.graph.invoke(
-                {"messages": [HumanMessage(message)], "customer_id": customer_id}, config)
+                {"messages": [HumanMessage(mask_private(message))], "customer_id": customer_id}, config)
         return self._shape(result)
 
     def approve(self, customer_id: str, session_id: str, approved: bool,
@@ -143,6 +145,7 @@ def build_default_service() -> SupportService:
     from app.llm import get_llm
     from app.rag import get_vector_store
 
+    setup_tracing()
     database.init_db()
     graph = build_graph(get_llm(), get_vector_store(), get_sqlite_checkpointer())
     return SupportService(graph)
