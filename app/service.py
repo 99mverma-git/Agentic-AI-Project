@@ -88,6 +88,11 @@ class SupportService:
             Command(resume={"approved": approved, "summary": summary}), config)
         return self._shape(result)
 
+    def pending_ticket(self, customer_id: str, session_id: str) -> dict | None:
+        """The draft waiting for approval, so a UI can show it again after a page reload."""
+        pending = self._pending_interrupt(self._config(customer_id, session_id))
+        return pending["ticket"] if pending else None
+
     def history(self, customer_id: str, session_id: str) -> list[dict]:
         state = self.graph.get_state(self._config(customer_id, session_id))
         messages = state.values.get("messages", []) if state.values else []

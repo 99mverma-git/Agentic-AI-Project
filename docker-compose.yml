@@ -1,5 +1,5 @@
 # Runs the API in Docker and uses Ollama running on your machine.
-#   docker compose up --build      then open http://localhost:8000/docs
+#   docker compose up --build      then open http://localhost:8000
 services:
   api:
     build: .
