@@ -81,10 +81,17 @@ python -m app.cli --customer C1001
 ```
 Try: *"Why is my bill so high this month?"*, *"No internet since morning"*, *"How long do refunds take?"*, *"Raise a complaint about the caller tune charge"*.
 
-**5. Or run the API**
+**5. Or use the web UI and API**
 ```bash
-uvicorn app.api:app --reload          # Swagger UI: http://localhost:8000/docs
+uvicorn app.api:app --reload          # web UI: http://localhost:8000   Swagger UI: http://localhost:8000/docs
 ```
+The web UI is a customer chat screen. Pick a demo customer, ask a question, and see which agent answered.
+When you complain, the drafted ticket appears in the chat: edit the summary, then raise it or discard it.
+The side panel shows the customer's bill, data usage, outages and tickets.
+
+![Ticket approval in the web UI](docs/images/web-ui.png)
+
+The same flow over HTTP:
 ```bash
 curl -X POST localhost:8000/chat -H "Content-Type: application/json" \
   -d '{"customer_id":"C1001","session_id":"s1","message":"Raise a complaint about the caller tune charge"}'
@@ -151,7 +158,7 @@ python -m evals.run_eval --delay 3        # with Groq free tier, to respect rate
 ## Tests
 
 ```bash
-pytest          # 25 tests, ~1 second, no LLM or Ollama needed
+pytest          # 28 tests, ~1 second, no LLM or Ollama needed
 ```
 The tests use a scripted fake LLM, so they check the wiring: routing, tool loops, real DB data reaching the agent, RAG citations, approval flow (nothing is written before approval), memory per thread, customer isolation, and API error codes.
 
@@ -169,7 +176,8 @@ telco-support-agent/
 │   ├── state.py       # graph state + structured output schemas
 │   ├── graph.py       # the LangGraph: supervisor, specialists, approval
 │   ├── service.py     # chat / approve / history used by API, CLI, evals
-│   ├── api.py         # FastAPI endpoints
+│   ├── api.py         # FastAPI endpoints, also serves the web UI
+│   ├── static/        # web UI: plain HTML, CSS and JavaScript, no build step
 │   └── cli.py         # terminal chat
 ├── data/policies/     # 6 policy documents used by RAG
 ├── evals/             # dataset + evaluation runner (local / LangSmith)
@@ -180,4 +188,4 @@ telco-support-agent/
 
 ## What I would add for production
 
-Authentication (customer_id from a JWT, not the request body), PII masking before LLM calls, a PostgreSQL checkpointer, rate limiting, input guardrails for prompt injection, streaming responses, online evaluation on real traffic in LangSmith, and a hybrid (keyword + vector) retriever with re-ranking.
+Authentication (customer_id from a JWT, not the request body, and no demo customer picker), PII masking before LLM calls, a PostgreSQL checkpointer, rate limiting, input guardrails for prompt injection, streaming responses, online evaluation on real traffic in LangSmith, and a hybrid (keyword + vector) retriever with re-ranking.

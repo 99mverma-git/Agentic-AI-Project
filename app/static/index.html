@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>TelcoOne Support</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2 13h4v5H2zM8 8h4v10H8zM14 2h4v16h-4z' fill='%23007a68'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-view="chat">
+  <header class="top">
+    <h1 class="brand">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 13h4v5H2zM8 8h4v10H8zM14 2h4v16h-4z"/></svg>
+      TelcoOne <span>Support</span>
+    </h1>
+    <div class="top-actions">
+      <label class="picker"><span>Demo customer</span>
+        <select id="customer"></select>
+      </label>
+      <button type="button" class="btn quiet" id="new-chat">New chat</button>
+    </div>
+  </header>
+
+  <nav class="views" aria-label="View">
+    <button type="button" data-show="chat" aria-pressed="true">Chat</button>
+    <button type="button" data-show="account" aria-pressed="false">My account</button>
+  </nav>
+
+  <div class="layout">
+    <aside class="account" id="account" aria-label="My account"></aside>
+
+    <main class="chat">
+      <div class="scroll" id="scroll">
+        <div class="log" id="log" role="log" aria-live="polite" aria-label="Conversation"></div>
+      </div>
+      <form class="composer" id="composer">
+        <p class="hold" id="hold" hidden>Raise or discard the ticket above to continue the chat.</p>
+        <div class="field">
+          <label class="sr" for="message">Your message</label>
+          <textarea id="message" rows="1" maxlength="2000" placeholder="Type your question"></textarea>
+          <button type="submit" class="btn primary" id="send">Send</button>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <noscript>This page needs JavaScript to talk to the support assistant.</noscript>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
