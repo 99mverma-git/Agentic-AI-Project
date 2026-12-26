@@ -45,7 +45,7 @@ Customer ──> FastAPI /chat ──> LangGraph
 - **Routing uses structured output** (a Pydantic `Literal` field), not free text. If the router fails, it falls back to the safe, read-only FAQ route.
 - **Tools are bound to the logged-in customer.** `customer_id` is never a tool argument, so the LLM cannot read another customer's data, even if a user asks it to.
 - **No text-to-SQL.** Tools run fixed, parameterised queries. The LLM chooses *which* tool to call, never *what SQL* runs.
-- **FAQ is a chain, not an agent.** Policy questions always follow "retrieve, then answer", so a fixed chain is cheaper and more predictable.
+- **FAQ is a chain, not an agent.** Policy questions always follow "retrieve, then answer" (a follow-up is first rewritten as a full question), so a fixed chain is cheaper and more predictable.
 - **Human-in-the-loop on the only write action.** A ticket is created only after approval. Reading data needs no approval; changing data does.
 - **The provider is swappable.** `LLM_PROVIDER=ollama|groq` is a config change; no agent code changes.
 
@@ -65,7 +65,7 @@ cp .env.example .env                                  # then edit .env
 ollama pull qwen2.5:7b
 ollama pull nomic-embed-text        # needed for RAG embeddings in both options
 
-# Option B - Groq free tier: put LLM_PROVIDER=groq, LLM_MODEL=llama-3.3-70b-versatile
+# Option B - Groq free tier: put LLM_PROVIDER=groq, LLM_MODEL=openai/gpt-oss-120b
 #            and GROQ_API_KEY in .env (still run: ollama pull nomic-embed-text)
 ```
 
@@ -133,7 +133,7 @@ python -m evals.run_eval --delay 3        # with Groq free tier, to respect rate
 |---|---|---|---|---|---|---|
 | v1 baseline | ollama: qwen2.5:7b | 96.0% | 90.5%* | 100% | 100% | 5.1 s |
 | v2 after fixes | ollama: qwen2.5:7b | | | | | |
-| v2 | groq: llama-3.3-70b-versatile | | | | | |
+| v2 | groq: openai/gpt-oss-120b | | | | | |
 
 \* v1 content score was **inflated**: the keyword check for "No internet since morning" accepted the word
 "outage" even though the agent only asked for the customer's city. The checks were tightened for v2.

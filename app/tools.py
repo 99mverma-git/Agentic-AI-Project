@@ -41,6 +41,7 @@ SECURITY: why customer_id is NOT a tool argument
 """
 
 import json
+from datetime import datetime, timedelta, timezone
 
 from langchain_core.tools import BaseTool, tool
 
@@ -91,6 +92,32 @@ def make_billing_tools(customer_id: str) -> list[BaseTool]:
 # ---------------------------------------------------------
 # Network tools
 # ---------------------------------------------------------
+IST = timezone(timedelta(hours=5, minutes=30))      # outage times in the DB are Indian time
+TICKET_AFTER_ETA = timedelta(hours=6)               # rule in network_and_outages.md
+
+
+def now_ist() -> datetime:
+    return datetime.now(IST)
+
+
+def outage_report(city: str) -> str:
+    """Active outages, each with advice on raising a ticket. The LLM does not
+    know the current time, so code compares it with the ETA, not the prompt."""
+    outages = db.get_outages(city)
+    for o in outages:
+        eta = datetime.strptime(o["eta"], "%Y-%m-%d %H:%M").replace(tzinfo=IST)
+        late = now_ist() - eta
+        if late > TICKET_AFTER_ETA:
+            o["ticket_advice"] = ("The expected fix time has passed by more than 6 hours. Apologise, and tell "
+                                  "the customer they can say \"raise a complaint\" to open a network ticket.")
+        elif late > timedelta(0):
+            o["ticket_advice"] = ("The expected fix time has just passed and the team is still working on it. "
+                                  "A ticket can be raised if it is not fixed within 6 hours of that time.")
+        else:
+            o["ticket_advice"] = "No ticket is needed: the team is already working on it."
+    return _to_text({"city": city, "active_outages": outages})
+
+
 def make_network_tools(customer_id: str) -> list[BaseTool]:
 
     @tool
@@ -101,14 +128,13 @@ def make_network_tools(customer_id: str) -> list[BaseTool]:
         customer = db.get_customer(customer_id)
         if not customer:
             return "Customer not found."
-        outages = db.get_outages(customer["city"])
-        return _to_text({"city": customer["city"], "active_outages": outages})
+        return outage_report(customer["city"])
 
     @tool
     def check_city_outages(city: str) -> str:
         """Check for ACTIVE network outages in a specific city that the
         customer mentions (for example when they are travelling)."""
-        return _to_text({"city": city, "active_outages": db.get_outages(city)})
+        return outage_report(city)
 
     @tool
     def basic_troubleshooting_steps() -> str:

@@ -3,6 +3,9 @@ End-to-end graph tests with a scripted LLM.
 These test the WIRING: routing, tool loops, RAG, approval, memory.
 """
 
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from langchain_core.messages import ToolMessage
 
@@ -116,7 +119,7 @@ def test_approve_without_pending_ticket(make_service):
 
 def test_memory_across_turns_and_isolation(make_service):
     llm = ScriptedLLM(structured=[route("faq"), route("faq")],
-                      replies=["Answer one [1].", "Answer two [1]."])
+                      replies=["Answer one [1].", "Second question", "Answer two [1]."])
     service = make_service(llm)
     service.chat("C1001", "s1", "First question")
     service.chat("C1001", "s1", "Second question")
@@ -126,3 +129,60 @@ def test_memory_across_turns_and_isolation(make_service):
         "First question", "Answer one [1].", "Second question", "Answer two [1]."]
     # Same session name, different customer -> different thread, empty history.
     assert service.history("C1002", "s1") == []
+
+
+def test_double_approval_creates_one_ticket(make_service, monkeypatch):
+    # Regression test: two approvals at the same moment used to create two tickets.
+    service = make_service(ScriptedLLM(structured=[route("ticket"), draft()]))
+    service.chat("C1001", "s1", "Raise a complaint")
+
+    create = db.create_ticket
+    def slow_create(*args):
+        time.sleep(0.2)                       # keep the first approval busy while the second arrives
+        return create(*args)
+    monkeypatch.setattr(db, "create_ticket", slow_create)
+
+    def approve(_):
+        try:
+            return service.approve("C1001", "s1", approved=True)["status"]
+        except NothingToApproveError:
+            return "nothing to approve"
+    with ThreadPoolExecutor(2) as pool:
+        results = sorted(pool.map(approve, range(2)))
+
+    assert results == ["answered", "nothing to approve"]
+    assert len(db.get_tickets("C1001")) == 1
+
+
+def test_faq_follow_up_is_rewritten_with_context(make_service):
+    # Regression test: "How long is it valid?" used to be searched on its own.
+    full_question = "How long is a roaming pack valid?"
+    llm = ScriptedLLM(structured=[route("faq"), route("faq")],
+                      replies=["Packs start at Rs 599 [1].", full_question, "7 days [1]."])
+    service = make_service(llm)
+    service.chat("C1001", "s1", "Tell me about roaming packs")
+    reply = service.chat("C1001", "s1", "How long is it valid?")
+
+    assert reply["answer"] == "7 days [1]."
+    assert "Tell me about roaming packs" in llm.seen[1][1].content      # the rewrite sees the chat
+    assert f"Customer question: {full_question}" in llm.seen[2][1].content
+    assert service.history("C1001", "s1")[2]["content"] == "How long is it valid?"   # chat keeps their words
+
+
+def test_failed_rewrite_falls_back_to_the_original_question(make_service):
+    llm = ScriptedLLM(structured=[route("faq"), route("faq")], replies=["One [1].", "", "Two [1]."])
+    service = make_service(llm)
+    service.chat("C1001", "s1", "First question")
+    service.chat("C1001", "s1", "Second question")
+    assert "Customer question: Second question" in llm.seen[2][1].content
+
+
+@pytest.mark.parametrize("category, priority, expected", [
+    ("billing", "P2", "7 working days"),       # refunds_and_disputes.md
+    ("network", "P2", "24 hours"),             # complaints_and_escalation.md
+])
+def test_ticket_promises_the_policy_time(make_service, category, priority, expected):
+    ticket = TicketDraft(category=category, priority=priority, summary="Test.")
+    service = make_service(ScriptedLLM(structured=[route("ticket"), ticket]))
+    service.chat("C1001", "s1", "Raise a complaint")
+    assert f"Expected resolution time: {expected}." in service.approve("C1001", "s1", approved=True)["answer"]
